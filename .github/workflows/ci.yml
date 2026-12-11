@@ -14,6 +14,9 @@ jobs:
         with:
           bun-version: 1.2.17
       - run: bun install --frozen-lockfile
+      # .archgate/rules.d.ts is generated (gitignored) by `archgate check`;
+      # typecheck needs it, so generate it before the gate runs.
+      - run: bunx archgate check
       - run: bun run validate
 
   terraform:
