@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.2.17
+      - run: bun install --frozen-lockfile
+      - run: bun run validate
+
+  terraform:
+    # infra/terraform/README.md: fmt + validate + the native test framework
+    # (mock_provider, no GCP credentials) per module and per env. No `terraform
+    # apply` runs in CI; that stays a deliberate, human-triggered step.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: "1.17.3" # matches infra/terraform/*/versions.tf's required_version floor
+          terraform_wrapper: false
+      - name: fmt check
+        working-directory: infra/terraform
+        run: terraform fmt -recursive -check -diff
+      - name: validate + test every module and env
+        working-directory: infra/terraform
+        run: |
+          set -eu
+          for dir in bootstrap modules/* envs/*; do
+            echo "::group::$dir"
+            (
+              cd "$dir"
+              terraform init -backend=false -input=false
+              terraform validate
+              if [ -d tests ]; then terraform test; fi
+            )
+            echo "::endgroup::"
+          done

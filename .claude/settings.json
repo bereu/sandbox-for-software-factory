@@ -1,0 +1,39 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash .claude/hooks/lint-edited-file.sh",
+            "timeout": 60,
+            "statusMessage": "oxlint"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash .claude/hooks/validate-on-stop.sh",
+            "timeout": 300,
+            "statusMessage": "bun run validate"
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash .claude/hooks/terraform-on-stop.sh",
+            "timeout": 300,
+            "statusMessage": "terraform fmt/validate/test"
+          }
+        ]
+      }
+    ]
+  }
+}

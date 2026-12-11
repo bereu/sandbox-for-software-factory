@@ -1,0 +1,10 @@
+{
+  "$schema": "../../../node_modules/oxlint/configuration_schema.json",
+  "plugins": [],
+  "jsPlugins": ["../oxlint.js"],
+  "categories": { "correctness": "off" },
+  "rules": {
+    "archgate/require-disable-reason": "error",
+    "archgate/require-io-schemas": "error"
+  }
+}

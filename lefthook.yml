@@ -1,0 +1,16 @@
+# Git hooks (ADR GEN-002). CI runs the same `bun run validate`.
+pre-commit:
+  parallel: true
+  jobs:
+    - name: format
+      run: bunx oxfmt {staged_files}
+      glob: "*.{ts,js,json,md,yml,yaml}"
+      stage_fixed: true
+    - name: lint
+      run: bunx oxlint {staged_files}
+      glob: "*.{ts,js}"
+
+pre-push:
+  jobs:
+    - name: validate
+      run: bun run validate

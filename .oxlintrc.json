@@ -1,0 +1,135 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["eslint", "typescript", "unicorn", "oxc", "import", "promise", "node"],
+  // External ESLint plugins run by oxlint (ADR GEN-005). Versions are pinned in package.json.
+  "jsPlugins": [
+    "./.archgate/lint/oxlint.js",
+    "eslint-plugin-sonarjs",
+    "eslint-plugin-security",
+    "eslint-plugin-regexp",
+    "eslint-plugin-no-secrets",
+    "eslint-plugin-ai-guard"
+  ],
+  "options": {
+    "typeAware": true,
+    "reportUnusedDisableDirectives": "error"
+  },
+  "categories": {
+    "correctness": "error",
+    "suspicious": "error",
+    "perf": "error"
+  },
+  "rules": {
+    "typescript/no-explicit-any": "error",
+    "typescript/no-floating-promises": "error",
+    "typescript/no-misused-promises": "error",
+    "typescript/no-unsafe-assignment": "error",
+    "typescript/no-unsafe-call": "error",
+    "typescript/no-unsafe-member-access": "error",
+    "typescript/no-unsafe-return": "error",
+    "typescript/no-unsafe-argument": "error",
+    "typescript/switch-exhaustiveness-check": "error",
+    "typescript/no-non-null-assertion": "error",
+    "typescript/consistent-type-imports": "error",
+    "typescript/prefer-nullish-coalescing": "error",
+
+    "eslint/complexity": ["error", { "max": 10 }],
+    "eslint/max-depth": ["error", { "max": 3 }],
+    "eslint/max-params": ["error", { "max": 3 }],
+    "eslint/max-lines": ["error", { "max": 300, "skipBlankLines": true, "skipComments": true }],
+    "eslint/max-lines-per-function": [
+      "error",
+      { "max": 60, "skipBlankLines": true, "skipComments": true }
+    ],
+    "eslint/no-console": "error",
+
+    "import/no-cycle": "error",
+    "import/no-default-export": "error",
+    "unicorn/no-abusive-eslint-disable": "error",
+
+    "archgate/require-disable-reason": "error",
+    "archgate/require-io-schemas": "error",
+
+    "eslint/no-new-func": "error",
+    "sonarjs/no-hardcoded-passwords": "error",
+    "sonarjs/no-hardcoded-ip": "error",
+    "sonarjs/os-command": "error",
+    "security/detect-unsafe-regex": "error",
+    "security/detect-child-process": "error",
+    "security/detect-non-literal-regexp": "error",
+    "regexp/no-super-linear-backtracking": "error",
+    // Letters-only strings are identifiers (e.g. tsconfig flag names), not keys; real keys contain digits.
+    "no-secrets/no-secrets": ["error", { "ignoreContent": "^[A-Za-z]+$" }],
+    "sonarjs/no-identical-functions": "error",
+    "sonarjs/no-duplicate-string": "error",
+    "eslint/no-duplicate-imports": "error",
+    "eslint/no-param-reassign": "error",
+    "eslint/no-empty": "error",
+    "typescript/only-throw-error": "error",
+    "eslint/prefer-promise-reject-errors": "error",
+    "ai-guard/no-catch-without-use": "error",
+    "typescript/return-await": "error",
+    "eslint/eqeqeq": "error",
+    "typescript/strict-boolean-expressions": "error",
+    "typescript/no-unnecessary-condition": "error",
+    "typescript/explicit-module-boundary-types": "error",
+    "eslint/no-empty-function": "error",
+    "eslint/no-warning-comments": ["error", { "terms": ["todo", "fixme", "xxx"] }],
+    "ai-guard/no-assertionless-test": "error",
+    "ai-guard/no-tautological-assertion": "error",
+    // Added alongside the existing size caps, not replacing them.
+    "sonarjs/cognitive-complexity": ["error", 15],
+    // Env is read only at the config boundary (see overrides)
+    "node/no-process-env": "error"
+  },
+  "overrides": [
+    {
+      "files": ["**/*.test.ts"],
+      "rules": {
+        // Tests are exempt from the size caps (ADR GEN-002): one file holds every case for its unit.
+        "eslint/max-lines": "off",
+        "eslint/max-lines-per-function": "off",
+        // @types/bun types `expect(p).rejects.*` as void although Bun requires awaiting it.
+        "typescript/await-thenable": "off"
+      }
+    },
+    {
+      // Archgate's rule-file contract: `/// <reference path="../rules.d.ts" />` + default export.
+      "files": [".archgate/adrs/*.rules.ts"],
+      "rules": {
+        "import/no-default-export": "off",
+        "typescript/triple-slash-reference": "off",
+        // Rule files build regexes from hard-coded constants (flag names, paths), never from untrusted input.
+        "security/detect-non-literal-regexp": "off"
+      }
+    },
+    {
+      // The config boundary: the only place that reads process.env (ADR GEN-005).
+      "files": ["src/mastra/index.ts", "src/lib/config/**"],
+      "rules": {
+        "node/no-process-env": "off"
+      }
+    },
+    {
+      // Tool config files (e.g. *.config.ts) must default-export their config object.
+      "files": ["*.config.ts"],
+      "rules": {
+        "import/no-default-export": "off"
+      }
+    },
+    {
+      // oxlint JS plugins must default-export, and the untyped ESTree API is all `any`.
+      "files": [".archgate/lint/*.js"],
+      "rules": {
+        "import/no-default-export": "off",
+        "typescript/no-unsafe-argument": "off",
+        "typescript/no-unsafe-assignment": "off",
+        "typescript/no-unsafe-call": "off",
+        "typescript/no-unsafe-member-access": "off",
+        "typescript/no-unsafe-return": "off"
+      }
+    }
+  ],
+  // Fixtures intentionally violate rules; .archgate/lint/oxlint.test.ts lints them with their own config.
+  "ignorePatterns": [".mastra/**", ".archgate/lint/fixtures/**"]
+}
