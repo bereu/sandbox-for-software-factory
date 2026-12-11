@@ -1,0 +1,6 @@
+{
+  "domains": {
+    "infra": "INFRA"
+  },
+  "baseBranch": "origin/main"
+}

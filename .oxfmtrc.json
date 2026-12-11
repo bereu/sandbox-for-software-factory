@@ -1,0 +1,4 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "ignorePatterns": [".mastra/**", ".tokensave/**", ".archgate/rules.d.ts", "bun.lock"]
+}

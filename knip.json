@@ -1,0 +1,6 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": [".archgate/adrs/*.rules.ts", "**/*.test.ts"],
+  "project": ["src/**/*.ts", ".archgate/**/*.{ts,js}"],
+  "ignore": [".archgate/lint/fixtures/**"]
+}
