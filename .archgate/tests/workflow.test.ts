@@ -2,9 +2,13 @@ import { describe, expect, test } from "bun:test";
 import { cpSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { z } from "zod";
 
 // Proofs for docs/exec-plans/active/dev-workflow-and-quality.md that live in configuration.
 const ROOT = join(import.meta.dir, "..", "..");
+const reportSchema = z.object({
+  results: z.array(z.object({ ruleId: z.string(), status: z.string() })),
+});
 const read = async (path: string): Promise<string> => Bun.file(join(ROOT, path)).text();
 
 describe("development workflow configuration", () => {
@@ -47,10 +51,14 @@ describe("development workflow configuration", () => {
       cpSync(join(ROOT, ".archgate/config.json"), join(project, ".archgate/config.json"));
       writeFileSync(join(project, "stryker.config.json"), '{ "thresholds": { "break": 50 } }');
       Bun.spawnSync(["git", "init", "-q"], { cwd: project });
-      const { stdout } = Bun.spawnSync([join(ROOT, "node_modules/.bin/archgate"), "check"], {
-        cwd: project,
-      });
-      expect(stdout.toString()).toMatch(/"ruleId":"mutation-break-floor"[^}]*"status":"fail"/);
+      const { stdout } = Bun.spawnSync(
+        [join(ROOT, "node_modules/.bin/archgate"), "check", "--output", "json", "--verbose"],
+        {
+          cwd: project,
+        },
+      );
+      const { results } = reportSchema.parse(JSON.parse(stdout.toString()));
+      expect(results.find((r) => r.ruleId === "mutation-break-floor")?.status).toBe("fail");
     } finally {
       rmSync(project, { recursive: true, force: true });
     }

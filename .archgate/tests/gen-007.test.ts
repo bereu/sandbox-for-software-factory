@@ -35,7 +35,9 @@ function setUp(): void {
 
 /** Rule ID → violation count from `archgate check`. */
 function check(): Record<string, number> {
-  const { stdout } = Bun.spawnSync([ARCHGATE, "check"], { cwd: project });
+  const { stdout } = Bun.spawnSync([ARCHGATE, "check", "--output", "json", "--verbose"], {
+    cwd: project,
+  });
   const counts: Record<string, number> = {};
   for (const r of reportSchema.parse(JSON.parse(stdout.toString())).results) {
     counts[r.ruleId] = r.totalViolations;
