@@ -135,3 +135,7 @@ terraform.tfvars
 terraform.tfvars.json
 !*.tfvars.example
 !backend.hcl.example
+
+# StrykerJS (docs/exec-plans/active/dev-workflow-and-quality.md W5)
+reports/
+.stryker-tmp/

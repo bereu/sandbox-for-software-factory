@@ -10,18 +10,31 @@ import {
   Observability,
   SensitiveDataFilter,
 } from "@mastra/observability";
+import { chatAgent } from "./agents/chat-agent";
 import { weatherAgent } from "./agents/weather-agent";
 import { weatherWorkflow } from "./workflows/weather-workflow";
 
-// Cloud SQL when deployed; docker-compose Postgres in development (see docker-compose.yml).
-const databaseUrl =
-  process.env["DATABASE_URL"] ?? "postgresql://postgres:postgres@localhost:5432/mastra";
+// Cloud Run sets K_SERVICE on every service revision; it is unset on a developer machine.
+const onCloudRun = process.env["K_SERVICE"] !== undefined;
 
-const observabilityStore = await new DuckDBStore().getStore("observability");
+// Cloud SQL when deployed; docker-compose Postgres in development (see docker-compose.yml).
+// Deployed, a missing DATABASE_URL fails boot instead of silently pointing at localhost (DATA-001).
+const databaseUrl =
+  process.env["DATABASE_URL"] ??
+  (onCloudRun ? undefined : "postgresql://postgres:postgres@localhost:5432/mastra");
+if (databaseUrl === undefined) {
+  throw new Error("DATABASE_URL is required on Cloud Run (ADR DATA-001)");
+}
+
+// Local-only: a DuckDB file on Cloud Run is lost on every restart; Langfuse is the
+// deployed trace store (DATA-001, OBS-001).
+const observabilityStore = onCloudRun
+  ? undefined
+  : await new DuckDBStore().getStore("observability");
 
 export const mastra = new Mastra({
   workflows: { weatherWorkflow },
-  agents: { weatherAgent },
+  agents: { chatAgent, weatherAgent },
   storage: new MastraCompositeStore({
     id: "composite-storage",
     default: new PostgresStore({ id: "mastra-storage", connectionString: databaseUrl }),
@@ -33,7 +46,8 @@ export const mastra = new Mastra({
       default: {
         serviceName: "mastra",
         exporters: [
-          new MastraStorageExporter(), // Persists observability events to Mastra Storage
+          // Local Studio traces only; deployed, spans would otherwise land in Cloud SQL.
+          ...(onCloudRun ? [] : [new MastraStorageExporter()]),
           new MastraPlatformExporter(), // Sends to Mastra Platform if MASTRA_PLATFORM_ACCESS_TOKEN is set
           new LangfuseExporter(), // Sends to Langfuse if LANGFUSE_PUBLIC_KEY/SECRET_KEY are set; disabled otherwise
         ],

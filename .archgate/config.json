@@ -1,6 +1,8 @@
 {
   "domains": {
-    "infra": "INFRA"
+    "infra": "INFRA",
+    "security": "SEC",
+    "observability": "OBS"
   },
   "baseBranch": "origin/main"
 }

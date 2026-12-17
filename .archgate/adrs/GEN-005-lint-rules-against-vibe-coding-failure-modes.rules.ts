@@ -39,6 +39,7 @@ const APPROVED_PLUGINS = [
   "eslint-plugin-regexp",
   "eslint-plugin-no-secrets",
   "eslint-plugin-ai-guard",
+  "@tanstack/eslint-plugin-oracles",
 ];
 
 const EXACT_VERSION = /^\d+\.\d+\.\d+$/;
@@ -47,6 +48,7 @@ const EXACT_VERSION = /^\d+\.\d+\.\d+$/;
 const APPROVED_OVERRIDES: Readonly<Record<string, readonly string[]>> = {
   "node/no-process-env": ["src/mastra/index.ts", "src/lib/config/**"],
   "security/detect-non-literal-regexp": [".archgate/adrs/*.rules.ts"],
+  "sonarjs/no-duplicate-string": ["oracles/**/*.oracle.ts"],
 };
 
 interface Override {

@@ -43,6 +43,14 @@ describe("parseRetryAfter", () => {
     expect(parseRetryAfter("soon")).toBeUndefined();
     expect(parseRetryAfter("Thu, 01 Jan 1970 00:00:05 GMT", 1000)).toBe(4000);
   });
+
+  test("accepts only RFC 9110 delay-seconds and reads asctime as GMT", () => {
+    expect(parseRetryAfter("007")).toBe(7000);
+    for (const invalid of ["", "1.5", "0x10", "1e3", "-1", "2026-10-21"]) {
+      expect(parseRetryAfter(invalid)).toBeUndefined();
+    }
+    expect(parseRetryAfter("Thu Jan  1 00:00:05 1970", 1000)).toBe(4000);
+  });
 });
 
 describe("fetchOk", () => {

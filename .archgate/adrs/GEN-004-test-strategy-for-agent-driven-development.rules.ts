@@ -2,6 +2,12 @@
 
 const TESTED_DIRS = ["src/lib/**/*.ts", "src/mastra/tools/*.ts", "src/mastra/workflows/*.ts"];
 const COVERAGE_FLOOR = 0.9;
+// Measured 68.5 on 2026-12-17; raise it as the score rises, never lower it.
+const MUTATION_FLOOR = 65;
+const PKG = "package.json";
+const CI = ".github/workflows/ci.yml";
+const NIGHTLY = ".github/workflows/nightly.yml";
+const SETTINGS = ".claude/settings.json";
 const SRC_TESTS = "src/**/*.test.ts";
 
 export default {
@@ -88,6 +94,73 @@ export default {
               fix: `Set coverageThreshold.${key} >= ${COVERAGE_FLOOR}; thresholds only ratchet up (GEN-002).`,
             });
           }
+        }
+      },
+    },
+    "quality-gates-wired": {
+      description: "Diff coverage, test integrity, mutation, and the test-edit guard stay wired",
+      async check(ctx) {
+        const [pkg, ci, nightly, settings] = await Promise.all([
+          ctx.readJSON(PKG),
+          ctx.readFile(CI),
+          ctx.readFile(NIGHTLY),
+          ctx.readFile(SETTINGS),
+        ]);
+        const scripts = pkg.scripts ?? {};
+        const validate = scripts["validate"] ?? "";
+        const wiring: { file: string; wired: boolean; gate: string }[] = [
+          {
+            file: PKG,
+            wired: validate.includes("test:diff-coverage"),
+            gate: "validate runs test:diff-coverage",
+          },
+          {
+            file: PKG,
+            wired: validate.includes("test:integrity"),
+            gate: "validate runs test:integrity",
+          },
+          {
+            file: PKG,
+            wired: (scripts["test"] ?? "").includes("--randomize"),
+            gate: "test runs bun test --randomize",
+          },
+          {
+            file: CI,
+            wired: ci.includes("test:mutate:changed"),
+            gate: "CI runs test:mutate:changed",
+          },
+          {
+            file: NIGHTLY,
+            wired: nightly.includes("test:mutate"),
+            gate: "nightly runs test:mutate",
+          },
+          {
+            file: SETTINGS,
+            wired: settings.includes("scripts/guard-test-edits.ts"),
+            gate: "the PreToolUse hook runs scripts/guard-test-edits.ts",
+          },
+        ];
+        for (const { file, gate } of wiring.filter((w) => !w.wired)) {
+          ctx.report.violation({
+            message: `Missing quality gate: ${gate}. Without it a tautological, weakened, or untested change passes every check (ADR GEN-004).`,
+            file,
+            fix: `Restore it: ${gate}.`,
+          });
+        }
+      },
+    },
+    "mutation-break-floor": {
+      description: `stryker.config.json thresholds.break stays at or above ${MUTATION_FLOOR}`,
+      async check(ctx) {
+        const config = await ctx.readFile("stryker.config.json");
+        const value = /"break"\s*:\s*([\d.]+)/.exec(config)?.[1];
+        // Negated >= so a missing or malformed value fails instead of passing.
+        if (value === undefined || !(Number(value) >= MUTATION_FLOOR)) {
+          ctx.report.violation({
+            message: `stryker.config.json thresholds.break is ${value ?? "missing"}; the floor is ${MUTATION_FLOOR}, so weaker tests would merge (ADR GEN-004).`,
+            file: "stryker.config.json",
+            fix: `Set thresholds.break >= ${MUTATION_FLOOR} and add tests that kill the surviving mutants; it only ratchets up.`,
+          });
         }
       },
     },

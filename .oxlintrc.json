@@ -8,7 +8,8 @@
     "eslint-plugin-security",
     "eslint-plugin-regexp",
     "eslint-plugin-no-secrets",
-    "eslint-plugin-ai-guard"
+    "eslint-plugin-ai-guard",
+    "@tanstack/eslint-plugin-oracles"
   ],
   "options": {
     "typeAware": true,
@@ -84,7 +85,28 @@
   },
   "overrides": [
     {
-      "files": ["**/*.test.ts"],
+      // Oracle files (ADR GEN-006): the plugin's `recommended` preset, rule by rule (oxlint cannot consume presets).
+      "files": ["oracles/**/*.oracle.ts"],
+      "rules": {
+        "oracle/no-disabled": "error",
+        "oracle/no-unit-test": "error",
+        "oracle/oracle-property-only": "error",
+        "oracle/pure-model": "error",
+        "oracle/replayable-seed": "error",
+        // @tanstack/oracles requires a literal `owns` list on every oracleProperty, one law per property (ADR GEN-005, GEN-006).
+        "sonarjs/no-duplicate-string": "off"
+      }
+    },
+    {
+      // Production source (ADR GEN-006): the plugin's `production` preset.
+      "files": ["src/**"],
+      "rules": {
+        "oracle/probe-form": "error"
+      }
+    },
+    {
+      // Oracle files are tests too (ADR GEN-006).
+      "files": ["**/*.test.ts", "oracles/**/*.oracle.ts"],
       "rules": {
         // Tests are exempt from the size caps (ADR GEN-002): one file holds every case for its unit.
         "eslint/max-lines": "off",

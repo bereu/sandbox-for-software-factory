@@ -26,5 +26,5 @@
     "noUnusedLocals": true,
     "noUnusedParameters": true
   },
-  "include": ["src", ".archgate/**/*.ts"]
+  "include": ["src", "scripts", "oracles", "vitest.oracle.config.ts", ".archgate/**/*.ts"]
 }

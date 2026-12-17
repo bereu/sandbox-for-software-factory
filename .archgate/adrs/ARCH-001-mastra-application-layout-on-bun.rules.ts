@@ -62,5 +62,35 @@ export default {
         }
       },
     },
+    "single-mastra-instance": {
+      description: "Only src/mastra/index.ts (and test fixtures) construct a Mastra instance",
+      async check(ctx) {
+        const matches = await ctx.grepFiles(/\bnew\s+Mastra\s*\(/, "src/**/*.ts");
+        for (const match of matches) {
+          if (match.file === INDEX || match.file.endsWith(".test.ts")) continue;
+          ctx.report.violation({
+            message: `${match.file} constructs a second Mastra instance. The server and src/runner.ts share the one in ${INDEX}, so primitives cannot drift between entrypoints (ADR ARCH-001).`,
+            file: match.file,
+            line: match.line,
+            fix: `Import { mastra } from ${INDEX} and resolve primitives by registry key.`,
+          });
+        }
+      },
+    },
+    "src-does-not-import-evals": {
+      description: "src/ never imports from evals/",
+      async check(ctx) {
+        const matches = await ctx.grepFiles(/from\s+["'][./]*evals\//, "src/**/*.ts");
+        for (const match of matches) {
+          ctx.report.violation({
+            message:
+              "src/ imports from evals/. Eval code calls real models and must never ship in the image (ADR ARCH-001).",
+            file: match.file,
+            line: match.line,
+            fix: "Move the shared code into src/lib/ and import it from evals/ instead.",
+          });
+        }
+      },
+    },
   },
 } satisfies RuleSet;
