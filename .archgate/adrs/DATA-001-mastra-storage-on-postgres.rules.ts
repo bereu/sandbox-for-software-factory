@@ -66,5 +66,18 @@ export default {
         }
       },
     },
+    "local-only-observability-store": {
+      description: "DuckDBStore in src/mastra/index.ts is gated on K_SERVICE (local only)",
+      async check(ctx) {
+        const index = await ctx.readFile(INDEX);
+        if (/\bDuckDBStore\b/.test(index) && !index.includes("K_SERVICE")) {
+          ctx.report.violation({
+            message: `${INDEX} builds a DuckDBStore without a Cloud Run gate. On Cloud Run the DuckDB file is lost on every restart; deployed traces belong in Langfuse (ADR DATA-001, OBS-001).`,
+            file: INDEX,
+            fix: 'Build DuckDBStore and MastraStorageExporter only when process.env["K_SERVICE"] is undefined.',
+          });
+        }
+      },
+    },
   },
 } satisfies RuleSet;

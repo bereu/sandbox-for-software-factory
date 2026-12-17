@@ -42,7 +42,7 @@ Every `modules/*/` directory MUST contain a `tests/*.tftest.hcl` suite using `mo
 Scope: the layout, provider/version pinning, and test convention for Terraform code. It does not cover:
 
 - The GitHub Actions deploy workflow that will build and push the image Terraform's `image` variable defaults to a placeholder for — planned as the remaining half of `OVERVIEW.md`'s original "INFRA-001" item, to be folded into this ADR (or split out) once that workflow exists.
-- The runner's application-level credential boundary (`src/runner.ts` must not read platform/DB secrets) — `OVERVIEW.md` §6 earmarks this as **SEC-001**, not yet authored. The Terraform-side half of the same boundary (the `factory-runner` service account's IAM grants) is enforced today only by `modules/iam/tests/iam.tftest.hcl` and manual review of `modules/iam/main.tf`; SEC-001 should decide whether an automated rule belongs there, here, or in both places.
+- The runner's credential boundary, on both the application side (`src/runner.ts` must not read platform/DB secrets) and the Terraform side (the `factory-runner` service account's grants, the Job's lack of a Cloud SQL volume) — owned by [SEC-001](./SEC-001-runner-credential-policy.md), whose rules check `modules/iam/main.tf` and `modules/run/main.tf`. `modules/iam/tests/iam.tftest.hcl` remains the hermetic test for the same facts.
 - Whether `terraform apply` may run unattended from CI. No CI job in this repository runs `apply`; `OVERVIEW.md` §5.3 describes a human-triggered promotion flow, which remains the only sanctioned way to apply this code until a separate ADR says otherwise.
 
 ## Do's and Don'ts
@@ -159,7 +159,7 @@ Expose the fact through an output instead (`envs/dev/outputs.tf`'s `server_secre
 
 ### Manual enforcement
 
-Reviewers MUST verify that a new or changed module still has no `backend`/`provider` block, that its `tests/*.tftest.hcl` actually exercises the change (not just a pre-existing, unrelated assertion), and — for anything touching `modules/iam/`— that no new grant reaches the `factory-runner` service account beyond `roles/aiplatform.user` (`OVERVIEW.md` D6; see the open SEC-001 item above).
+Reviewers MUST verify that a new or changed module still has no `backend`/`provider` block, that its `tests/*.tftest.hcl` actually exercises the change (not just a pre-existing, unrelated assertion), and — for anything touching `modules/iam/`— that no new grant reaches the `factory-runner` service account beyond `roles/aiplatform.user` (`OVERVIEW.md` D6, [SEC-001](./SEC-001-runner-credential-policy.md)). The runner's "invoker on the server's internal routes" (`OVERVIEW.md` §3.4) is deliberately **not** an IAM grant: `factory-server` must accept public webhook traffic (`allUsers` holds `roles/run.invoker`), so `/internal/runs/*` is protected in application code by verifying the runner service account's OIDC identity token and an active `RUN_ID`. Adding a `roles/run.invoker` member for the runner would grant nothing and suggest a protection that does not exist.
 
 ### Exceptions
 
@@ -169,7 +169,8 @@ Exceptions require lead architect approval, documented as a separate ADR.
 
 - [Mastra Application Layout on Bun](./ARCH-001-mastra-application-layout-on-bun.md)
 - [Test Strategy for Agent-Driven Development](./GEN-004-test-strategy-for-agent-driven-development.md)
-- `OVERVIEW.md`: §4 (infrastructure table), §5.1–§5.2 (repository layout, IaC), §6 (this ADR's origin, and the open SEC-001 / deploy-workflow follow-ups)
+- [Runtime Topology: Service and Job](./ARCH-002-runtime-topology-service-and-job.md) · [Runner Credential Policy](./SEC-001-runner-credential-policy.md)
+- `OVERVIEW.md`: §4 (infrastructure table), §5.1–§5.2 (repository layout, IaC), §6 (this ADR's origin, and the open deploy-workflow follow-up)
 - `infra/terraform/README.md`: setup steps and the same decisions, written for a human running the commands
 - [Terraform test framework](https://developer.hashicorp.com/terraform/language/tests) · [Mocking providers and data](https://developer.hashicorp.com/terraform/language/tests/mocking)
 - [hashicorp/google provider: `google_cloud_run_v2_service`](https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/cloud_run_v2_service)

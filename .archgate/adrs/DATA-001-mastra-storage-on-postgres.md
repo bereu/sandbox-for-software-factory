@@ -34,12 +34,13 @@ For sandbox-for-software-factory, the server runs on Cloud Run, and task runners
 
 The default Mastra storage domain MUST be `PostgresStore` from `@mastra/pg`, constructed in `src/mastra/index.ts` with a connection string read from the `DATABASE_URL` environment variable.
 
-- **Development**: `docker compose up -d` starts `pgvector/pgvector:pg17` from `docker-compose.yml`. When `DATABASE_URL` is unset, `index.ts` falls back to that container's URL.
-- **Deployed**: Cloud SQL for PostgreSQL. `DATABASE_URL` comes from Secret Manager.
+- **Development**: `docker compose up -d` starts `pgvector/pgvector:pg17` from `docker-compose.yml`. When `DATABASE_URL` is unset on a developer machine, `index.ts` falls back to that container's URL.
+- **Deployed**: Cloud SQL for PostgreSQL. `DATABASE_URL` comes from Secret Manager. On Cloud Run (detected by the platform-set `K_SERVICE` variable) the fallback MUST NOT apply: a missing `DATABASE_URL` MUST fail boot (`OVERVIEW.md` §5.4, fail fast on invalid config), never silently point at `localhost`.
+- **Local observability domain**: the `DuckDBStore` observability domain and `MastraStorageExporter` exist only for local Studio traces. They MUST be constructed only when `K_SERVICE` is unset. A DuckDB file on Cloud Run is lost on every restart (the same reason LibSQL was rejected), and without the DuckDB domain the exporter would write spans into Cloud SQL. Deployed tracing goes to Langfuse only ([OBS-001](./OBS-001-langfuse-tracing-and-eval-policy.md)).
 - LibSQL and Turso (`@mastra/libsql`, `LibSQLStore`, `TURSO_*` variables) MUST NOT be reintroduced.
 - Tests MUST stay hermetic and use `new InMemoryStore()` ([GEN-004](./GEN-004-test-strategy-for-agent-driven-development.md)). They never connect to Postgres.
 
-Scope: the default storage domain of the single `Mastra` instance. The local observability domain (DuckDB) and tracing export (Langfuse) are out of scope; `OVERVIEW.md` D12 covers them. Our own application tables (`runs`, `tenants`, `installations`) will share the same database, and their migration policy will get its own ADR once they exist.
+Scope: the default storage domain of the single `Mastra` instance, and where the local observability domain may run. Tracing export (Langfuse) is covered by [OBS-001](./OBS-001-langfuse-tracing-and-eval-policy.md). Our own application tables (`runs`, `tenants`, `installations`) will share the same database, and their migration policy (`OVERVIEW.md` §5.4: versioned SQL, run as a one-off Cloud Run Job before each deploy) will get its own ADR once they exist. How the runner entrypoint avoids opening this store is decided in [SEC-001](./SEC-001-runner-credential-policy.md).
 
 ## Do's and Don'ts
 
@@ -57,6 +58,8 @@ Scope: the default storage domain of the single `Mastra` instance. The local obs
 - **DON'T** add `@mastra/libsql` back to `package.json`.
 - **DON'T** read `TURSO_DATABASE_URL` or `TURSO_AUTH_TOKEN`.
 - **DON'T** hardcode real credentials in the fallback URL. Only the local Docker default (`postgres:postgres@localhost`) is allowed.
+- **DON'T** apply the local fallback URL when `K_SERVICE` is set; throw at boot instead.
+- **DON'T** construct `DuckDBStore` or `MastraStorageExporter` unconditionally; gate both on `K_SERVICE` being unset.
 - **DON'T** give Cloud Run Job runners `DATABASE_URL`. Runners talk to the server's `/internal/runs/*` API instead (`OVERVIEW.md` D6).
 
 ## Consequences
@@ -79,6 +82,7 @@ Scope: the default storage domain of the single `Mastra` instance. The local obs
 
 - **Connection exhaustion on Cloud Run as instances scale.** **Mitigation:** pass `pgPoolOptions` with a small `max` per instance, keep `max-instances` low (`OVERVIEW.md` D8), and add PgBouncer or the Cloud SQL connector only if metrics show saturation.
 - **A developer runs `bun run dev` without Docker, and the server fails at boot.** **Mitigation:** `CLAUDE.md` documents `docker compose up -d` as a prerequisite, and the boot error names the connection that failed.
+- **`K_SERVICE` is set by Cloud Run services but not by Cloud Run Jobs (`CLOUD_RUN_JOB`), so the gate does not cover the runner.** **Mitigation:** [SEC-001](./SEC-001-runner-credential-policy.md) requires `index.ts` to use `InMemoryStore` when `CLOUD_RUN_JOB` is set, and its `runner-uses-in-memory-store` rule fails once `src/runner.ts` exists without that branch.
 - **Mastra schema migrations on upgrade lock tables in production.** **Mitigation:** upgrades of `@mastra/pg` are tested against the `dev` project before promotion, per the deploy flow in `OVERVIEW.md` §5.3.
 
 ## Compliance and Enforcement
@@ -90,6 +94,7 @@ Scope: the default storage domain of the single `Mastra` instance. The local obs
   - `no-libsql-dependency`: `package.json` lists `@mastra/libsql` in neither `dependencies` nor `devDependencies`.
   - `no-turso-env`: no `TURSO_` environment variable read in `src/**/*.ts`.
   - `postgres-default-store`: `src/mastra/index.ts` imports `PostgresStore` from `@mastra/pg` and reads `DATABASE_URL`.
+  - `local-only-observability-store`: if `src/mastra/index.ts` uses `DuckDBStore`, it also reads `K_SERVICE` (grep-level heuristic for the Cloud Run gate).
 - `knip` ([GEN-002](./GEN-002-typescript-code-harness.md)) fails when `@mastra/pg` stays installed but unused.
 
 ### Manual enforcement

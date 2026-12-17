@@ -36,8 +36,10 @@ Layout:
 
 - `src/mastra/index.ts` holds the single `Mastra` instance. Every agent and workflow MUST be registered there.
 - `src/mastra/agents/`, `src/mastra/tools/`, `src/mastra/workflows/`, `src/mastra/scorers/` hold Mastra primitives only — thin wiring of schemas, instructions, and calls into `src/lib/`.
-- `src/lib/` holds framework-agnostic code (API clients, parsing, domain logic). It MUST NOT import `@mastra/*`, so it stays unit-testable without a Mastra runtime.
+- `src/lib/` holds framework-agnostic code (API clients, parsing, domain logic). It MUST NOT import `@mastra/*`, so it stays unit-testable without a Mastra runtime. Integrations get one folder each, as `OVERVIEW.md` §5.1 lays out: `linear/`, `slack/`, `github/`, `runs/`, `cloud-run/`, `langfuse/`, `config/`.
 - Tests are co-located as `*.test.ts` next to the code they test.
+- **Two entrypoints, one instance.** The image has two entrypoints ([ARCH-002](./ARCH-002-runtime-topology-service-and-job.md)): the server (`mastra start`, which loads `src/mastra/index.ts`) and the task runner `src/runner.ts` (`bun src/runner.ts`, the Cloud Run Job). `src/runner.ts` MUST import the `mastra` instance from `src/mastra/index.ts` and resolve its agents by registry key. It MUST NOT construct its own `Mastra`. Its credential boundary is [SEC-001](./SEC-001-runner-credential-policy.md).
+- `evals/` (repository root, outside `src/`) holds the Langfuse dataset experiments run by `bun run eval` ([GEN-004](./GEN-004-test-strategy-for-agent-driven-development.md) L5, [OBS-001](./OBS-001-langfuse-tracing-and-eval-policy.md)). It may import from `src/`; `src/` MUST NOT import from `evals/`.
 
 Scope: application source layout and toolchain. Lint, typecheck, and gate configuration are covered by [GEN-002](./GEN-002-typescript-code-harness.md).
 
@@ -59,6 +61,8 @@ Scope: application source layout and toolchain. Lint, typecheck, and gate config
 - **DON'T** import `@mastra/*` from `src/lib/`.
 - **DON'T** create a second `Mastra` instance or register primitives anywhere other than `src/mastra/index.ts` in application code. The only exception is the hermetic test fixture described above, which MUST live in a `*.test.ts` file.
 - **DON'T** duplicate integration code between a tool and a workflow step; extract it to `src/lib/`.
+- **DON'T** add a third entrypoint beside the server and `src/runner.ts`, or give the runner its own `new Mastra(...)`.
+- **DON'T** import from `evals/` in `src/`.
 
 ## Consequences
 
@@ -88,6 +92,8 @@ Scope: application source layout and toolchain. Lint, typecheck, and gate config
   - `primitives-registered`: every `src/mastra/agents/*.ts` and `src/mastra/workflows/*.ts` file is imported by `src/mastra/index.ts`.
   - `lib-framework-agnostic`: no `@mastra/*` import in `src/lib/`.
   - `bun-lockfile-only`: no npm, yarn, or pnpm lockfile exists.
+  - `single-mastra-instance`: `new Mastra(` appears in no `src/**/*.ts` file other than `src/mastra/index.ts` and `*.test.ts` fixtures (this covers `src/runner.ts`).
+  - `src-does-not-import-evals`: no `src/**/*.ts` imports from `evals/`.
 
 ### Manual enforcement
 
@@ -101,5 +107,8 @@ Exceptions require lead architect approval, documented as a separate ADR.
 
 - [TypeScript Code Harness](./GEN-002-typescript-code-harness.md)
 - [Mastra Boundary Schemas](./BE-001-mastra-boundary-schemas.md)
+- [Runtime Topology: Service and Job](./ARCH-002-runtime-topology-service-and-job.md)
+- [Runner Credential Policy](./SEC-001-runner-credential-policy.md)
+- `OVERVIEW.md` §5.1 (repository layout), §6 (this amendment)
 - [Mastra documentation](https://mastra.ai/docs)
 - [Bun documentation](https://bun.com/docs)
