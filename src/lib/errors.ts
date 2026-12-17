@@ -1,3 +1,5 @@
+import { parseHttpDate } from "./http-date";
+
 export type ErrorKind =
   | "invalid_input"
   | "not_found"
@@ -53,16 +55,15 @@ function statusKind(status: number): ErrorKind {
   return STATUS_KINDS[status] ?? (status >= 500 ? "unavailable" : "internal");
 }
 
-/** Retry-After as delay-seconds or an HTTP date; undefined when absent or unparsable. */
+/** RFC 9110 Retry-After: delay-seconds (1*DIGIT) or an HTTP-date; undefined when absent or outside the grammar. */
 export function parseRetryAfter(
   header: string | null,
   now: number = Date.now(),
 ): number | undefined {
   if (header === null) return undefined;
-  const seconds = Number(header);
-  if (Number.isFinite(seconds) && seconds >= 0) return seconds * 1000;
-  const date = Date.parse(header);
-  return Number.isNaN(date) ? undefined : Math.max(0, date - now);
+  if (/^\d+$/.test(header)) return Number(header) * 1000;
+  const date = parseHttpDate(header, now);
+  return date === undefined ? undefined : Math.max(0, date - now);
 }
 
 export function httpError(service: string, response: Response): AppError {

@@ -29,7 +29,7 @@ For sandbox-for-software-factory, the harness is the primary quality control, so
 
 ## Decision
 
-`bun run validate` is the single quality gate. It MUST run, fail-fast, in this order: `format:check` (oxfmt) → `typecheck` (tsc) → `lint` (oxlint, type-aware) → `knip` → `test` (bun test with coverage threshold) → `archgate check`.
+`bun run validate` is the single quality gate. It MUST run, fail-fast, in this order: `format:check` (oxfmt) → `typecheck` (tsc) → `lint` (oxlint, type-aware) → `knip` → `test` (bun test with coverage threshold) → `test:oracles` (the Vitest oracle lane, [GEN-006](./GEN-006-oracle-testing-with-tanstack-oracles.md)) → `test:diff-coverage` → `test:integrity` (both [GEN-004](./GEN-004-test-strategy-for-agent-driven-development.md)) → `test:specs` ([GEN-007](./GEN-007-spec-and-acceptance-criteria-traceability.md)) → `archgate check`.
 
 The same gate runs in four places:
 
@@ -63,7 +63,7 @@ Scope: tooling, configuration, and gates. Code layout is [ARCH-001](./ARCH-001-m
 - **DON'T** set any rule to `"warn"` or pass `--max-warnings`.
 - **DON'T** loosen `tsconfig.json` strict flags, lower coverage thresholds, or delete tests to get a green gate.
 - **DON'T** skip hooks with `git commit --no-verify` or `git push --no-verify`.
-- **DON'T** add ESLint, Prettier, Biome, Jest, or Vitest as tools; their roles are filled by oxlint, oxfmt, and bun test. Exception: ESLint _plugins_ approved in [GEN-005](./GEN-005-lint-rules-against-vibe-coding-failure-modes.md) may be installed and executed through oxlint `jsPlugins`. The `eslint` package they pull in as a peer dependency MUST never be run (no `eslint` CLI, no `eslint.config.*`).
+- **DON'T** add ESLint, Prettier, Biome, Jest, or Vitest as tools; their roles are filled by oxlint, oxfmt, and bun test. Exception: ESLint _plugins_ approved in [GEN-005](./GEN-005-lint-rules-against-vibe-coding-failure-modes.md) may be installed and executed through oxlint `jsPlugins`. The `eslint` package they pull in as a peer dependency MUST never be run (no `eslint` CLI, no `eslint.config.*`). Exception: Vitest runs the oracle lane only, through `vitest.oracle.config.ts` over `oracles/**/*.oracle.ts`, as decided in [GEN-006](./GEN-006-oracle-testing-with-tanstack-oracles.md).
 - **DON'T** edit `.claude/hooks/*` or the gate scripts to bypass a failure.
 
 ## Consequences
@@ -114,4 +114,5 @@ Scoped rule overrides in `.oxlintrc.json` `overrides` MUST carry a comment expla
 - [Oxlint type-aware linting](https://oxc.rs/docs/guide/usage/linter/type-aware)
 - [Oxfmt](https://oxc.rs/docs/guide/usage/formatter)
 - [Harness engineering — Martin Fowler](https://martinfowler.com/articles/exploring-gen-ai/harness-engineering.html)
+- [Oracle Testing with TanStack Oracles](./GEN-006-oracle-testing-with-tanstack-oracles.md)
 - [Knip](https://knip.dev)

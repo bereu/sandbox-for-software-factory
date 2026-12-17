@@ -33,24 +33,26 @@ For sandbox-for-software-factory, every PR is gated by machines, so the strategy
 
 Tests MUST follow the five layers below. Layers L1–L4 MUST run on `bun test`, MUST be hermetic, and MUST block merges. L5 is the only layer that may call a real model. It runs as Langfuse experiments, as chosen in `OVERVIEW.md` D12 and §3.3.
 
-| Layer               | Target                                           | How                                                                                                                                                                                                                                                                                                              |
-| ------------------- | ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **L1 Unit**         | `src/lib/**`: API clients, parsing, domain logic | Stub `fetch` with `spyOn(globalThis, "fetch")`. Assert both the parsed result and the failure paths (HTTP error, schema mismatch, not found).                                                                                                                                                                    |
-| **L2 Tool**         | `src/mastra/tools/*.ts`                          | Call `tool.execute?.(input)` directly. Assert the output, and assert that invalid input returns `{ error: true }` without making a network call.                                                                                                                                                                 |
-| **L3 Workflow**     | `src/mastra/workflows/*.ts`                      | Build a test-only `Mastra` fixture (ARCH-001) and call `getWorkflow(key).createRun()`, then `run.start({ inputData })`. Assert `result.status`, the result, and the prompts the model received.                                                                                                                  |
-| **L4 Agent wiring** | `src/mastra/agents/*.ts` (tool choice, prompt)   | Use a plain-object AI SDK v2 mock model typed as `ConstructorParameters<typeof Agent>[0]["model"]`.                                                                                                                                                                                                              |
-| **L5 Eval**         | Agent behavior quality with a real model         | Golden cases live in a **Langfuse dataset** curated from traces. `bun run eval` runs Langfuse experiments against it (code in `evals/`), scored by code scorers and Langfuse LLM-as-judge evaluators. It fails when scores regress past a threshold. Runs only on PRs that touch agents or prompts, and nightly. |
+| Layer               | Target                                           | How                                                                                                                                                                                                                                                                                                                                        |
+| ------------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **L1 Unit**         | `src/lib/**`: API clients, parsing, domain logic | Stub `fetch` with `spyOn(globalThis, "fetch")`. Assert both the parsed result and the failure paths (HTTP error, schema mismatch, not found).                                                                                                                                                                                              |
+| **L2 Tool**         | `src/mastra/tools/*.ts`                          | Call `tool.execute?.(input)` directly. Assert the output, and assert that invalid input returns `{ error: true }` without making a network call.                                                                                                                                                                                           |
+| **L3 Workflow**     | `src/mastra/workflows/*.ts`                      | Build a test-only `Mastra` fixture (ARCH-001) and call `getWorkflow(key).createRun()`, then `run.start({ inputData })`. Assert `result.status`, the result, and the prompts the model received.                                                                                                                                            |
+| **L4 Agent wiring** | `src/mastra/agents/*.ts` (tool choice, prompt)   | Use a plain-object AI SDK v2 mock model typed as `ConstructorParameters<typeof Agent>[0]["model"]`.                                                                                                                                                                                                                                        |
+| **L5 Eval**         | Agent behavior quality with a real model         | Golden cases live in a **Langfuse dataset** curated from traces. `bun run eval` runs Langfuse experiments against it (code in `evals/`), scored by code scorers and Langfuse LLM-as-judge evaluators. It fails when scores regress past a threshold. Runs on PRs that change prompts, agents, or models (`OVERVIEW.md` §5.3), and nightly. |
 
 Gates and their status:
 
-- **Enforced now**: `bun run validate` (GEN-002) runs every L1–L4 test with `coverageThreshold` of at least `lines = 0.9` and `functions = 0.9`. The `GEN-004-*.rules.ts` checks listed under Compliance also run on every validate.
-- **Planned** (`IMPLEMENTATION.md` steps 4–7). Each one becomes MUST once it lands:
-  - Diff coverage of at least 90% on changed lines (`diff-cover` on `coverage/lcov.info`).
-  - StrykerJS mutation testing on changed files, with a `thresholds.break` that ratchets upward.
-  - A test-integrity check against the base branch.
-  - The L5 eval lane (`bun run eval`, Langfuse dataset experiments). It starts advisory and becomes blocking after two weeks without flaky failures.
+- **Enforced now**: `bun run validate` (GEN-002) runs every L1–L4 test in random order (`bun test --randomize`) with `coverageThreshold` of at least `lines = 0.9` and `functions = 0.9`. The `GEN-004-*.rules.ts` checks listed under Compliance also run on every validate. In addition, each MUST pass wherever `validate` runs (edit-time hook excepted):
+  - **Diff coverage**: `bun run test:diff-coverage` (`scripts/diff-coverage.ts`) fails when less than 90% of the changed executable lines in `src/` ran, against the merge base with `origin/main`, uncommitted and untracked files included.
+  - **Test integrity**: `bun run test:integrity` (`scripts/test-integrity.ts`) fails when a change deletes a test whose source still exists, drops `expect(` calls from a test while changing source, or lowers `coverageThreshold`, Stryker `thresholds.break`, or an `"error"` lint rule. Only a human waives the `expect(` check, with the `tests-reviewed` PR label (`validate:tests-reviewed`).
+  - **Edit-time guard**: the Claude Code `PreToolUse` hook (`scripts/guard-test-edits.ts`) blocks an agent edit that removes an `expect(` or adds `.skip`/`.only`/`.todo`/`.fails` in a `*.test.ts` or `*.oracle.ts` file.
+  - **Mutation testing**: StrykerJS with `@hughescr/stryker-bun-runner` (per-test coverage). `bun run test:mutate:changed` mutates the changed source files on every PR (CI `mutation` job); the nightly workflow runs the full `bun run test:mutate`. `stryker.config.json` `thresholds.break` (baseline 65, measured 68.5 on 2026-12-17) only ratchets up.
+  - **Protected files**: `.github/CODEOWNERS` requires a human for test configuration, thresholds, ADRs, scripts, hooks, and CI.
+- **Planned**:
+  - The L5 eval lane (`bun run eval`, Langfuse dataset experiments). It may start advisory while its threshold is tuned, but it MUST be blocking before `OVERVIEW.md` Phase 5 counts as done ("a regressed prompt fails CI"). Its policy lives in [OBS-001](./OBS-001-langfuse-tracing-and-eval-policy.md).
 
-Scope: test structure, isolation, and the test-related gates. Lint and typecheck configuration belong to [GEN-002](./GEN-002-typescript-code-harness.md). Where source and tests live belongs to [ARCH-001](./ARCH-001-mastra-application-layout-on-bun.md).
+Scope: test structure, isolation, and the test-related gates. Lint and typecheck configuration belong to [GEN-002](./GEN-002-typescript-code-harness.md). Where source and tests live belongs to [ARCH-001](./ARCH-001-mastra-application-layout-on-bun.md). Property-based oracle tests are a separate lane beside L1–L4, defined in [GEN-006](./GEN-006-oracle-testing-with-tanstack-oracles.md).
 
 Key definitions:
 
@@ -80,7 +82,7 @@ Key definitions:
 - **DON'T** lower `coverageThreshold`, or exclude source files from coverage, to get a green gate.
 - **DON'T** use snapshot tests for LLM output. Use L5 scorers on the Langfuse dataset instead.
 - **DON'T** call a real model from `bun test`. Real-model checks belong in `bun run eval` (L5).
-- **DON'T** add Jest or Vitest. Stryker uses its `command` runner with `bun test`.
+- **DON'T** add Jest or Vitest. Stryker uses its `command` runner with `bun test`. The only exception is the oracle lane in `oracles/`, which runs on Vitest per [GEN-006](./GEN-006-oracle-testing-with-tanstack-oracles.md).
 
 ## Implementation Pattern
 
@@ -185,13 +187,14 @@ test.only("weather works", async () => {
 
 - **Mock maintenance**: the plain-object AI SDK v2 mock must track Mastra's model types, and may break on a Mastra upgrade.
 - **Fixture duplication**: test `Mastra` fixtures repeat registry keys from `src/mastra/index.ts`.
-- **Coverage is not effectiveness**: until mutation testing lands, a tautological test can still pass every enforced gate.
+- **Coverage is not effectiveness**: mutation testing measures it, but only against the break threshold; a surviving mutant below the threshold still merges.
+- **CI time**: the mutation job adds minutes per PR, and the PR merge needs `origin/main` history (`fetch-depth: 0`).
 - **Eval cost and noise**: the L5 lane costs money per run and stays advisory until it is stable.
 
 ### Risks
 
 - **Registry keys in test fixtures drift from `src/mastra/index.ts`, so a test passes while production fails to resolve the agent.** **Mitigation:** ARCH-001 manual review item now. Later, an Archgate rule that cross-checks `getAgent`/`getWorkflow` keys against `index.ts`.
-- **Agents weaken assertions without deleting tests, which no current rule detects.** **Mitigation:** StrykerJS mutation testing and the test-integrity check (`IMPLEMENTATION.md` steps 5–6). Until then, reviewers check removed `expect(` lines in test diffs.
+- **Agents weaken assertions without deleting tests, which no current rule detects.** **Mitigation:** the edit-time guard, the test-integrity check, StrykerJS mutation testing, and CODEOWNERS on thresholds. An agent can still rewrite a test through the shell; CI's integrity check is the backstop.
 - **The mock model diverges from real model streaming behavior.** **Mitigation:** the L5 eval lane exercises the real model nightly.
 
 ## Compliance and Enforcement
@@ -204,6 +207,8 @@ test.only("weather works", async () => {
   - `no-real-model-in-tests`: no string `model:` value in `src/**/*.test.ts`.
   - `no-app-index-in-tests`: no relative import of the app `index` (the `Mastra` instance) from `src/**/*.test.ts`.
   - `coverage-floor`: `bunfig.toml` keeps `coverageThreshold` `lines` and `functions` at or above `0.9`.
+  - `quality-gates-wired`: `validate` runs `test:diff-coverage` and `test:integrity`; `test` passes `--randomize`; CI runs `test:mutate:changed`; the nightly workflow runs `test:mutate`; the `PreToolUse` hook runs `scripts/guard-test-edits.ts`.
+  - `mutation-break-floor`: `stryker.config.json` `thresholds.break` stays at or above 65.
 - `bun run validate` (GEN-002) runs the test suite and the coverage threshold locally, in the Stop hook, in lefthook pre-push, and in CI.
 
 ### Manual enforcement
@@ -222,6 +227,7 @@ A file that cannot be meaningfully tested (for example pure type exports) needs 
 ## References
 
 - [TypeScript Code Harness](./GEN-002-typescript-code-harness.md)
+- [Oracle Testing with TanStack Oracles](./GEN-006-oracle-testing-with-tanstack-oracles.md)
 - [Mastra Application Layout on Bun](./ARCH-001-mastra-application-layout-on-bun.md)
 - [Lint Suppression Policy](./GEN-003-lint-suppression-policy.md)
 - [Mastra Boundary Schemas](./BE-001-mastra-boundary-schemas.md)

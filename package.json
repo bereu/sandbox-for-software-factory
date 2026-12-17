@@ -8,11 +8,19 @@
     "start": "mastra start",
     "typecheck": "tsc --noEmit",
     "lint": "oxlint",
-    "test": "bun test ./src ./.archgate",
+    "test": "bun test --randomize ./src ./scripts ./.archgate",
+    "test:diff-coverage": "bun scripts/diff-coverage.ts",
+    "test:integrity": "bun scripts/test-integrity.ts",
+    "test:specs": "bun scripts/spec-check.ts",
+    "test:mutate": "stryker run",
+    "test:mutate:changed": "bun scripts/mutate-changed.ts",
+    "test:oracles": "vitest run --config vitest.oracle.config.ts",
+    "oracles:gaps": "oracle-gaps --package . --config vitest.oracle.config.ts",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
     "knip": "knip",
-    "validate": "bun run format:check && bun run typecheck && bun run lint && bun run knip && bun run test && archgate check",
+    "validate": "bun run format:check && bun run typecheck && bun run lint && bun run knip && bun run test && bun run test:oracles && bun run test:diff-coverage && bun run test:integrity && bun run test:specs && archgate check",
+    "validate:tests-reviewed": "bun run format:check && bun run typecheck && bun run lint && bun run knip && bun run test && bun run test:oracles && bun run test:diff-coverage && bun run test:integrity -- --allow-fewer-expects && bun run test:specs && archgate check",
     "prepare": "lefthook install"
   },
   "dependencies": {
@@ -27,6 +35,12 @@
     "zod": "^4"
   },
   "devDependencies": {
+    "@cucumber/gherkin": "43.1.1",
+    "@cucumber/messages": "35.0.0",
+    "@hughescr/stryker-bun-runner": "1.8.3",
+    "@stryker-mutator/core": "10.1.1",
+    "@tanstack/eslint-plugin-oracles": "0.0.1",
+    "@tanstack/oracles": "0.0.7",
     "@types/bun": "latest",
     "archgate": "^0.63.0",
     "eslint-plugin-ai-guard": "1.4.10",
@@ -34,11 +48,13 @@
     "eslint-plugin-regexp": "3.3.3",
     "eslint-plugin-security": "4.2.1",
     "eslint-plugin-sonarjs": "4.2.3",
+    "fast-check": "4.11.0",
     "knip": "^6.55.0",
     "lefthook": "^2.3.2",
     "oxfmt": "^0.82.0",
     "oxlint": "^1.97.0",
     "oxlint-tsgolint": "^7.0.2009",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "5.1.2"
   }
 }

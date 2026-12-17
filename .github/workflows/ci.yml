@@ -4,20 +4,57 @@ on:
   push:
     branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   validate:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0 # diff coverage, test integrity, and mutation compare against origin/main
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: 1.2.17
+          bun-version: 1.4.5
       - run: bun install --frozen-lockfile
       # .archgate/rules.d.ts is generated (gitignored) by `archgate check`;
       # typecheck needs it, so generate it before the gate runs.
       - run: bunx archgate check
-      - run: bun run validate
+      # The `tests-reviewed` label is a human's approval of fewer assertions (ADR GEN-004).
+      - if: ${{ !contains(github.event.pull_request.labels.*.name, 'tests-reviewed') }}
+        run: bun run validate
+      - if: ${{ contains(github.event.pull_request.labels.*.name, 'tests-reviewed') }}
+        run: bun run validate:tests-reviewed
+
+  mutation:
+    # Changed source files only; the nightly workflow runs the full suite (ADR GEN-004).
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - run: bun install --frozen-lockfile
+      - uses: actions/cache@v6
+        with:
+          path: reports/stryker-incremental.json
+          key: stryker-${{ github.head_ref }}-${{ github.sha }}
+          restore-keys: |
+            stryker-${{ github.head_ref }}-
+            stryker-main-
+      - run: bun run test:mutate:changed
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: mutation-report
+          path: reports/mutation/
 
   terraform:
     # infra/terraform/README.md: fmt + validate + the native test framework

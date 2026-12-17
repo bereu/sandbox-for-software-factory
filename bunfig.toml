@@ -1,5 +1,7 @@
 [test]
 coverage = true
 coverageSkipTestFiles = true
+# lcov feeds diff coverage in CI (docs/exec-plans/active/dev-workflow-and-quality.md W3).
+coverageReporter = ["text", "lcov"]
 # Ratchet: raise when coverage rises, never lower (ADR GEN-002).
 coverageThreshold = { lines = 0.9, functions = 0.9 }

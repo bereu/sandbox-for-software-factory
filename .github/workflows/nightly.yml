@@ -1,0 +1,28 @@
+name: Nightly
+
+on:
+  schedule:
+    - cron: "0 18 * * *" # 03:00 JST
+  workflow_dispatch:
+
+jobs:
+  mutation:
+    # Full StrykerJS run; seeds the incremental cache PR runs restore (ADR GEN-004).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - run: bun install --frozen-lockfile
+      - uses: actions/cache@v6
+        with:
+          path: reports/stryker-incremental.json
+          key: stryker-main-${{ github.sha }}
+          restore-keys: stryker-main-
+      - run: bun run test:mutate
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: mutation-report
+          path: reports/mutation/

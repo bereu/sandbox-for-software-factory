@@ -32,7 +32,7 @@ For sandbox-for-software-factory, where most code is written by agents, each rul
 
 ## Decision
 
-The rules below MUST stay enabled as `"error"` in `.oxlintrc.json`. Only existing rules are used: native oxlint rules, plus five published ESLint plugins loaded through oxlint `jsPlugins`. No new custom lint rules are written for this ADR.
+The rules below MUST stay enabled as `"error"` in `.oxlintrc.json`. Only existing rules are used: native oxlint rules, plus six published ESLint plugins loaded through oxlint `jsPlugins`. No new custom lint rules are written for this ADR.
 
 | Problem            | Rules                                                                                                                                                                                                                                                                          |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -48,20 +48,22 @@ The rules below MUST stay enabled as `"error"` in `.oxlintrc.json`. Only existin
 
 Approved external plugins, pinned to exact versions in `package.json` because oxlint `jsPlugins` is alpha:
 
-| Package                    | Version | Why                                                      |
-| -------------------------- | ------- | -------------------------------------------------------- |
-| `eslint-plugin-sonarjs`    | 4.2.3   | Hardcoded credentials, duplication, cognitive complexity |
-| `eslint-plugin-security`   | 4.2.1   | Unsafe regex, child processes                            |
-| `eslint-plugin-regexp`     | 3.3.3   | Catastrophic-backtracking regexes                        |
-| `eslint-plugin-no-secrets` | 2.3.3   | Entropy-based secret detection                           |
-| `eslint-plugin-ai-guard`   | 1.4.10  | Agent-specific error and test checks                     |
+| Package                           | Version | Why                                                                                                                                                                          |
+| --------------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `eslint-plugin-sonarjs`           | 4.2.3   | Hardcoded credentials, duplication, cognitive complexity                                                                                                                     |
+| `eslint-plugin-security`          | 4.2.1   | Unsafe regex, child processes                                                                                                                                                |
+| `eslint-plugin-regexp`            | 3.3.3   | Catastrophic-backtracking regexes                                                                                                                                            |
+| `eslint-plugin-no-secrets`        | 2.3.3   | Entropy-based secret detection                                                                                                                                               |
+| `eslint-plugin-ai-guard`          | 1.4.10  | Agent-specific error and test checks                                                                                                                                         |
+| `@tanstack/eslint-plugin-oracles` | 0.0.1   | Oracle shortcuts and the production probe form ([GEN-006](./GEN-006-oracle-testing-with-tanstack-oracles.md)); rules enabled only in the `oracles/**` and `src/**` overrides |
 
 **Approved scoped overrides.** These are the only places a listed rule may be turned off, each with a commented `overrides` entry (GEN-003). Any other override that disables a listed rule is a violation.
 
-| Rule                                 | Off only for                               | Why                                                                                     |
-| ------------------------------------ | ------------------------------------------ | --------------------------------------------------------------------------------------- |
-| `node/no-process-env`                | `src/mastra/index.ts`, `src/lib/config/**` | The config boundary is where env vars are read and validated                            |
-| `security/detect-non-literal-regexp` | `.archgate/adrs/*.rules.ts`                | Archgate rule files build regexes from hard-coded constants, never from untrusted input |
+| Rule                                 | Off only for                               | Why                                                                                                                                                                           |
+| ------------------------------------ | ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `node/no-process-env`                | `src/mastra/index.ts`, `src/lib/config/**` | The config boundary is where env vars are read and validated                                                                                                                  |
+| `security/detect-non-literal-regexp` | `.archgate/adrs/*.rules.ts`                | Archgate rule files build regexes from hard-coded constants, never from untrusted input                                                                                       |
+| `sonarjs/no-duplicate-string`        | `oracles/**/*.oracle.ts`                   | `@tanstack/oracles` requires a literal `owns` list on every `oracleProperty`, and each law is its own property ([GEN-006](./GEN-006-oracle-testing-with-tanstack-oracles.md)) |
 
 Adding a scope means amending this table and `APPROVED_OVERRIDES` in the companion rules file.
 
@@ -94,7 +96,7 @@ Scope: rule selection and plugin policy. Gate wiring is [GEN-002](./GEN-002-type
 ### Don't
 
 - **DON'T** downgrade any listed rule to `"warn"` or `"off"` globally (GEN-002 forbids `"warn"` anyway).
-- **DON'T** use version ranges (`^`, `~`) for the five plugins.
+- **DON'T** use version ranges (`^`, `~`) for the six plugins.
 - **DON'T** add an ESLint plugin without running a deliberate-violation probe against the project config.
 - **DON'T** run the `eslint` CLI or add an `eslint.config.*` file. Plugins run only inside oxlint ([GEN-002](./GEN-002-typescript-code-harness.md)).
 - **DON'T** re-add `ai-guard/no-placeholder-implementation` or `ai-guard/no-insecure-random` unless the repository moves out of a `/sandbox/` path or upstream changes its path classification.
@@ -115,7 +117,7 @@ Scope: rule selection and plugin policy. Gate wiring is [GEN-002](./GEN-002-type
 - **Alpha dependency:** oxlint `jsPlugins` is alpha, so plugin behavior under oxlint can differ from ESLint.
 - **Transitive ESLint:** the plugins pull `eslint` in as a peer dependency, even though it never runs.
 - **Strictness friction:** `strict-boolean-expressions` and `no-unnecessary-condition` require explicit comparisons (`!== undefined`).
-- **Lint time:** five JS plugins add roughly a second to a full run.
+- **Lint time:** six JS plugins add roughly a second to a full run.
 
 ### Risks
 
@@ -146,6 +148,7 @@ Scoped overrides follow [GEN-003](./GEN-003-lint-suppression-policy.md). Removin
 - [TypeScript Code Harness](./GEN-002-typescript-code-harness.md)
 - [Lint Suppression Policy](./GEN-003-lint-suppression-policy.md)
 - [Test Strategy for Agent-Driven Development](./GEN-004-test-strategy-for-agent-driven-development.md)
+- [Oracle Testing with TanStack Oracles](./GEN-006-oracle-testing-with-tanstack-oracles.md)
 - [Mastra Boundary Schemas](./BE-001-mastra-boundary-schemas.md)
 - `LINT-PLAN.md` (research, compatibility tests, and measurements behind this ADR)
 - [Vibe-coded app security audit (arXiv 2606.23130)](https://arxiv.org/html/2606.23130) · [SUSVIBES](https://proceedings.mlr.press/v306/zhao26ax.html) · [AI-introduced technical debt (arXiv 2603.28592)](https://arxiv.org/html/2603.28592)

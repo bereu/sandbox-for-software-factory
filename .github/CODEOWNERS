@@ -1,0 +1,13 @@
+# Protected quality artifacts: agents may propose changes, a human must approve them
+# (docs/exec-plans/active/dev-workflow-and-quality.md W4, ADR GEN-004).
+/bunfig.toml                @bereu
+/stryker.config.json        @bereu
+/.oxlintrc.json             @bereu
+/tsconfig.json              @bereu
+/vitest.oracle.config.ts    @bereu
+/package.json               @bereu
+/.archgate/                 @bereu
+/scripts/                   @bereu
+/.claude/settings.json      @bereu
+/.claude/hooks/             @bereu
+/.github/                   @bereu
